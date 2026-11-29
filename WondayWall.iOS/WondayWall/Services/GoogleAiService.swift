@@ -325,12 +325,8 @@ final class GoogleAiService: AiService {
             .filter { $0.ogpImageData != nil }
             .prefix(3)
 
-        // 正方形の構図指定は、文章モデルの出力に加えて画像モデルにも直接伝える。
-        let compositionPrompt = context.aspectRatio == "1:1"
-            ? "\(prompt)\n\n\(Self.squareWallpaperCompositionInstructions)"
-            : prompt
-        let imagePrompt = ogpTopics.isEmpty ? compositionPrompt : """
-            \(compositionPrompt)
+        let imagePrompt = ogpTopics.isEmpty ? prompt : """
+            \(prompt)
 
             Reference images from the selected news topics are attached. Incorporate their visual themes, color palette, and subject matter into the wallpaper design.
             """

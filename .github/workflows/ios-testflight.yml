@@ -18,7 +18,7 @@ jobs:
   testflight:
     name: Build and upload preview
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     environment: testflight-pr
     permissions:
@@ -30,6 +30,7 @@ jobs:
     env:
       APP_GROUP_IDENTIFIER: group.com.studiofreesia.wondaywall.preview
       APP_IDENTIFIER: com.studiofreesia.wondaywall.preview
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       FASTLANE_HIDE_CHANGELOG: "1"
       FASTLANE_OPT_OUT_USAGE: "1"
       FASTLANE_SKIP_UPDATE_CHECK: "1"
@@ -52,8 +53,12 @@ jobs:
       - id: gitversion
         uses: gittools/actions/gitversion/execute@v4.7.0
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Verify Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: ${sdk_version}"
+          ruby -e 'abort "iPhone Duo 対応には iOS 27.1 以降の SDK が必要です" if Gem::Version.new(ARGV.fetch(0)) < Gem::Version.new("27.1")' "$sdk_version"
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1.338.0

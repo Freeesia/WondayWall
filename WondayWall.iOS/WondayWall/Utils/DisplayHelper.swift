@@ -14,7 +14,8 @@ enum DisplayHelper {
         ("4:5",  4.0 / 5.0),    // 1856×2304
     ]
 
-    // Duo は開閉状態によらず正方形、それ以外は保存済みの画面サイズに近い縦長比率を返す
+    // Duo は開閉状態によらず正方形、それ以外は保存済みの画面サイズに近い縦長比率を返す。
+    // 保存済み寸法を使い、画面を持たないバックグラウンド生成でも同じ比率を選ぶ。
     static func preferredGeminiAspectRatio(
         screenPixelWidth: Double?,
         screenPixelHeight: Double?,
