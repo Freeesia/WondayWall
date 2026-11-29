@@ -4,6 +4,7 @@ require "open3"
 require "shellwords"
 require "tmpdir"
 require "xcodeproj"
+require_relative "preview_binary_uploader"
 
 opt_out_usage
 default_platform(:ios)
@@ -311,11 +312,19 @@ platform :ios do
     ]
     changelog = changelog_lines.join("\n")
 
+    ipa_path = File.join(OUTPUT_DIR, IPA_NAME)
+    stdout, stderr, status = PreviewBinaryUploader.upload(ipa_path: ipa_path, api_key: api_key)
+    UI.message(stdout.strip) unless stdout.strip.empty?
+    UI.message(stderr.strip) unless stderr.strip.empty?
+    UI.user_error!("App Store Connect upload failed (exit status: #{status.exitstatus})") unless status.success?
+
     UI.message("Relying on App Store Connect automatic distribution for #{tester_group}")
     upload_to_testflight(
       api_key: api_key,
       app_identifier: app_identifier,
-      ipa: File.join(OUTPUT_DIR, IPA_NAME),
+      distribute_only: true,
+      app_version: FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa_path),
+      build_number: build_number,
       changelog: changelog,
       # 内部グループへの配信はApp Store Connectの自動配信設定に任せる。
       skip_submission: true,

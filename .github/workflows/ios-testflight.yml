@@ -74,6 +74,9 @@ jobs:
           fi
           xcodegen --version
 
+      - name: Verify preview binary uploader
+        run: ruby fastlane/tests/preview_binary_uploader_test.rb
+
       - name: Generate Xcode project
         run: xcodegen generate
 
