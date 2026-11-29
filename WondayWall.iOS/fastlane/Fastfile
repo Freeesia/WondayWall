@@ -323,6 +323,7 @@ platform :ios do
       api_key: api_key,
       app_identifier: app_identifier,
       distribute_only: true,
+      app_platform: "ios",
       app_version: FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa_path),
       build_number: build_number,
       changelog: changelog,
