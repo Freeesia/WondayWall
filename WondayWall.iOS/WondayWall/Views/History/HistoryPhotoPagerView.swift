@@ -4,19 +4,19 @@ import SwiftUI
 struct HistoryPhotoPagerView: View {
     let items: [HistoryItem]
 
-    @State private var selectedItemID: UUID
+    @Binding var selectedItemID: UUID?
     @State private var detailPresentation: HistoryDetailPresentation?
 
-    init(items: [HistoryItem], initialItemID: UUID) {
+    init(items: [HistoryItem], selectedItemID: Binding<UUID?>) {
         self.items = items
-        _selectedItemID = State(initialValue: initialItemID)
+        _selectedItemID = selectedItemID
     }
 
     var body: some View {
         TabView(selection: $selectedItemID) {
             ForEach(items) { item in
                 HistoryPhotoPageView(item: item)
-                    .tag(item.id)
+                    .tag(Optional(item.id))
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))

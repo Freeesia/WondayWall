@@ -29,82 +29,27 @@ struct DataView: View {
 private struct DataContentView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var vm: DataViewModel
 
     var body: some View {
-        List {
-            // カレンダーセクション
-            Section {
-                calendarAccessRow
-                if vm.calendarAccessGranted {
-                    calendarRows
-                }
-            } header: {
-                Text("カレンダー")
-            }
-
-            // 直近予定セクション
-            if !vm.upcomingEvents.isEmpty {
-                Section {
-                    ForEach(vm.upcomingEvents) { event in
-                        calendarEventRow(event)
+        Group {
+            if horizontalSizeClass == .regular {
+                HStack(spacing: 0) {
+                    List {
+                        calendarSections
                     }
-                } header: {
-                    Text("直近の予定")
-                }
-            }
-
-            // RSS ソースセクション
-            Section {
-                let sources = environment.configService.config.rssSources
-                if sources.isEmpty {
-                    Text("RSS ソースが設定されていません")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(sources, id: \.self) { source in
-                        HStack(spacing: 8) {
-                            FaviconImage(urlString: source)
-                            Text(source)
-                                .font(.caption)
-                                .lineLimit(1)
-                        }
+                    List {
+                        newsSections
+                        userPromptSection
                     }
                 }
-            } header: {
-                Text("RSS ソース")
-            }
-
-            // ニュースセクション
-            Section {
-                if vm.isLoadingNews {
-                    HStack {
-                        ProgressView()
-                        Text("取得中...")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if vm.recentNews.isEmpty {
-                    Text("ニュースがありません")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(vm.recentNews) { news in
-                        newsRow(news)
-                    }
+            } else {
+                List {
+                    calendarSections
+                    newsSections
+                    userPromptSection
                 }
-            } header: {
-                Text("取得ニュース (\(vm.recentNews.count)件)")
-            }
-
-            // ユーザープロンプトセクション
-            Section {
-                let prompt = environment.configService.config.userPrompt
-                if prompt.isEmpty {
-                    Text("プロンプトが設定されていません")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(prompt)
-                }
-            } header: {
-                Text("ユーザープロンプト")
             }
         }
         .refreshable {
@@ -117,6 +62,89 @@ private struct DataContentView: View {
             Button("OK") { vm.errorMessage = nil }
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var calendarSections: some View {
+        // カレンダーセクション
+        Section {
+            calendarAccessRow
+            if vm.calendarAccessGranted {
+                calendarRows
+            }
+        } header: {
+            Text("カレンダー")
+        }
+
+        // 直近予定セクション
+        if !vm.upcomingEvents.isEmpty {
+            Section {
+                ForEach(vm.upcomingEvents) { event in
+                    calendarEventRow(event)
+                }
+            } header: {
+                Text("直近の予定")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var newsSections: some View {
+        // RSS ソースセクション
+        Section {
+            let sources = environment.configService.config.rssSources
+            if sources.isEmpty {
+                Text("RSS ソースが設定されていません")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(sources, id: \.self) { source in
+                    HStack(spacing: 8) {
+                        FaviconImage(urlString: source)
+                        Text(source)
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        } header: {
+            Text("RSS ソース")
+        }
+
+        // ニュースセクション
+        Section {
+            if vm.isLoadingNews {
+                HStack {
+                    ProgressView()
+                    Text("取得中...")
+                        .foregroundStyle(.secondary)
+                }
+            } else if vm.recentNews.isEmpty {
+                Text("ニュースがありません")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(vm.recentNews) { news in
+                    newsRow(news)
+                }
+            }
+        } header: {
+            Text("取得ニュース (\(vm.recentNews.count)件)")
+        }
+    }
+
+    @ViewBuilder
+    private var userPromptSection: some View {
+        // ユーザープロンプトセクション
+        Section {
+            let prompt = environment.configService.config.userPrompt
+            if prompt.isEmpty {
+                Text("プロンプトが設定されていません")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(prompt)
+            }
+        } header: {
+            Text("ユーザープロンプト")
         }
     }
 

@@ -44,199 +44,41 @@ struct SettingsView: View {
 // 設定画面のコンテンツ本体
 private struct SettingsContentView: View {
     @EnvironmentObject private var environment: AppEnvironment
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Bindable var vm: SettingsViewModel
+    @State private var selectedCategory: SettingsCategory? = .apiKey
 
     var body: some View {
-        Form {
-            // Google AI API キーセクション
-            Section {
-                HStack {
-                    SecureField("API キーを入力", text: $vm.googleAiApiKey)
-                }
-            } header: {
-                Text("Google AI API キー")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Google AI Studio で API キーを取得できます。")
-                        .font(.caption)
-                    if let apiKeyURL = URL(string: "https://aistudio.google.com/apikey") {
-                        Link("API キーを取得する", destination: apiKeyURL)
-                            .font(.caption)
+        HStack(spacing: 0) {
+            if horizontalSizeClass == .regular {
+                List(selection: $selectedCategory) {
+                    ForEach(SettingsCategory.allCases) { category in
+                        Button {
+                            selectedCategory = category
+                        } label: {
+                            Label(category.title, systemImage: category.systemImage)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .tag(category)
                     }
                 }
+                .listStyle(.sidebar)
+                .frame(minWidth: 180, idealWidth: 220, maxWidth: 260)
             }
 
-            // カレンダーセクション
-            Section {
-                if vm.isCalendarAccessGranted {
-                    // カレンダー選択
-                    ForEach(vm.availableCalendars) { calendar in
-                        HStack(spacing: 8) {
-                            Image(
-                                systemName: vm.config.targetCalendarIds.contains(calendar.id)
-                                    ? "checkmark.circle.fill" : "circle"
-                            )
-                            .foregroundStyle(
-                                vm.config.targetCalendarIds.contains(calendar.id)
-                                    ? .blue : .secondary
-                            )
-                            if let hex = calendar.colorHex, let color = Color(hex: hex) {
-                                Circle()
-                                    .fill(color)
-                                    .frame(width: 10, height: 10)
-                            }
-                            VStack(alignment: .leading) {
-                                Text(calendar.title)
-                                Text(calendar.sourceTitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { vm.toggleCalendar(calendar.id) }
-                    }
+            Form {
+                if horizontalSizeClass == .regular {
+                    selectedCategoryFields
                 } else {
-                    // カレンダーアクセス許可ボタン
-                    Button {
-                        Task { 
-                            if !vm.isCalendarAccessDenied {
-                                await vm.requestCalendarAccess()
-                            } else {
-                                // 拒否済みの場合は設定アプリを開く
-                                if let url = URL(string: UIApplication.openSettingsURLString) {
-                                    await UIApplication.shared.open(url)
-                                }
-                            }
-                         }
-                    } label: {
-                        if vm.isRequestingCalendarAccess {
-                            HStack {
-                                ProgressView()
-                                Text("許可をリクエスト中...")
-                            }
-                        } else if vm.isCalendarAccessDenied {
-                            Label("設定アプリでアクセスを許可", systemImage: "gear")
-                        } else {
-                            Label("カレンダーへのアクセスを許可", systemImage: "calendar.badge.plus")
-                        }
-                    }
-                    .disabled(vm.isRequestingCalendarAccess)
+                    apiKeySection
+                    calendarSection
+                    rssSection
+                    promptSection
+                    generationSection
+                    notificationSection
                 }
-            } header: {
-                Text("カレンダー")
-            } footer: {
-                if vm.isCalendarAccessGranted {
-                    Text("取得対象のカレンダーにチェックを入れてください（未選択時はカレンダーを利用しません）。")
-                        .font(.caption)
-                } else {
-                    Text("""
-                        WondayWall は壁紙生成の文脈作成のために、カレンダーの予定タイトル・日時・場所・メモを読み取ります。\
-                        予定の作成・編集・削除は行いません。
-                        """)
-                    .font(.caption)
-                }
-            }
-
-            // RSS ソースセクション
-            Section {
-                ForEach(vm.config.rssSources, id: \.self) { source in
-                    HStack(spacing: 8) {
-                        FaviconImage(urlString: source)
-                        Text(source)
-                            .font(.caption)
-                            .lineLimit(1)
-                    }
-                }
-                .onDelete { vm.removeRssSource(at: $0) }
-
-                Button {
-                    vm.showAddRssSheet = true
-                } label: {
-                    Label("RSS ソースを追加", systemImage: "plus.circle")
-                }
-            } header: {
-                Text("RSS ソース")
-            } footer: {
-                Text("ニュースサイト URL を登録します。RSS URL が分かる場合は直接入力もできます。")
-                    .font(.caption)
-            }
-
-            // ユーザープロンプトセクション
-            Section {
-                TextField(
-                    "追加の指示を入力（例：写実的なスタイルで生成してください）",
-                    text: $vm.config.userPrompt,
-                    axis: .vertical
-                )
-                .lineLimit(3...6)
-            } header: {
-                Text("ユーザープロンプト（任意）")
-            }
-
-            // 自動生成設定セクション
-            Section {
-                Toggle("自動生成を有効にする", isOn: Binding(
-                    get: { vm.config.autoGenerationEnabled },
-                    set: {
-                        vm.config.autoGenerationEnabled = $0
-                        vm.onAutoGenerationChanged()
-                    }
-                ))
-
-                if vm.config.autoGenerationEnabled {
-                    Picker("生成頻度", selection: Binding(
-                        get: { vm.config.schedule },
-                        set: {
-                            vm.config.schedule = $0
-                            vm.onAutoGenerationChanged()
-                        }
-                    )) {
-                        ForEach(ScheduleHelper.supportedSchedules, id: \.self) { schedule in
-                            Text(ScheduleHelper.displayText(for: schedule)).tag(schedule)
-                        }
-                    }
-
-                    Toggle("変化がなければスキップ", isOn: $vm.config.skipIfNoChanges)
-                    Toggle("Wi-Fi 接続時のみ生成", isOn: $vm.config.wifiOnlyGeneration)
-                    Toggle("文章生成で Flex ティアを強制使用", isOn: $vm.config.forceFlexTier)
-                }
-            } header: {
-                Text("自動生成")
-            } footer: {
-                if vm.config.autoGenerationEnabled {
-                    Text(
-                        "バックグラウンドでスケジュールに従って壁紙を生成します。"
-                            + "iOS のバックグラウンド実行制限により、指定時刻に実行されないことがあります。"
-                            + "低電力モード中は自動生成をスキップします。"
-                    )
-                    .font(.caption)
-                }
-            }
-
-            // 保存・通知セクション
-            Section {
-                Toggle("生成完了を通知する", isOn: Binding(
-                    get: { vm.config.notificationsEnabled },
-                    set: {
-                        vm.config.notificationsEnabled = $0
-                        if $0 {
-                            Task {
-                                await environment.notificationService.requestPermission()
-                            }
-                        }
-                    }
-                ))
-                Stepper(
-                    "アルバム最大保存枚数: \(vm.config.albumMaxCount)枚",
-                    value: Binding(
-                        get: { vm.config.albumMaxCount },
-                        set: { vm.config.albumMaxCount = $0 }
-                    ),
-                    in: 1...50
-                )
-            } header: {
-                Text("保存・通知")
             }
         }
         .sheet(isPresented: $vm.showAddRssSheet) {
@@ -249,6 +91,256 @@ private struct SettingsContentView: View {
             Button("OK") { vm.errorMessage = nil }
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+    }
+
+    // カテゴリ選択は広い画面だけに表示し、入力値は共通の ViewModel で保持する。
+    private enum SettingsCategory: String, CaseIterable, Identifiable {
+        case apiKey, calendar, rss, prompt, generation, notifications
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .apiKey: return "Google AI"
+            case .calendar: return "カレンダー"
+            case .rss: return "RSS ソース"
+            case .prompt: return "プロンプト"
+            case .generation: return "自動生成"
+            case .notifications: return "保存・通知"
+            }
+        }
+
+        var systemImage: String {
+            switch self {
+            case .apiKey: return "key"
+            case .calendar: return "calendar"
+            case .rss: return "newspaper"
+            case .prompt: return "text.bubble"
+            case .generation: return "clock.arrow.circlepath"
+            case .notifications: return "bell"
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var selectedCategoryFields: some View {
+        switch selectedCategory ?? .apiKey {
+        case .apiKey: apiKeySection
+        case .calendar: calendarSection
+        case .rss: rssSection
+        case .prompt: promptSection
+        case .generation: generationSection
+        case .notifications: notificationSection
+        }
+    }
+
+    @ViewBuilder
+    private var apiKeySection: some View {
+        // Google AI API キーセクション
+        Section {
+            HStack {
+                SecureField("API キーを入力", text: $vm.googleAiApiKey)
+            }
+        } header: {
+            Text("Google AI API キー")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Google AI Studio で API キーを取得できます。")
+                    .font(.caption)
+                if let apiKeyURL = URL(string: "https://aistudio.google.com/apikey") {
+                    Link("API キーを取得する", destination: apiKeyURL)
+                        .font(.caption)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var calendarSection: some View {
+        // カレンダーセクション
+        Section {
+            if vm.isCalendarAccessGranted {
+                // カレンダー選択
+                ForEach(vm.availableCalendars) { calendar in
+                    HStack(spacing: 8) {
+                        Image(
+                            systemName: vm.config.targetCalendarIds.contains(calendar.id)
+                                ? "checkmark.circle.fill" : "circle"
+                        )
+                        .foregroundStyle(
+                            vm.config.targetCalendarIds.contains(calendar.id)
+                                ? .blue : .secondary
+                        )
+                        if let hex = calendar.colorHex, let color = Color(hex: hex) {
+                            Circle()
+                                .fill(color)
+                                .frame(width: 10, height: 10)
+                        }
+                        VStack(alignment: .leading) {
+                            Text(calendar.title)
+                            Text(calendar.sourceTitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { vm.toggleCalendar(calendar.id) }
+                }
+            } else {
+                // カレンダーアクセス許可ボタン
+                Button {
+                    Task {
+                        if !vm.isCalendarAccessDenied {
+                            await vm.requestCalendarAccess()
+                        } else {
+                            // 拒否済みの場合は設定アプリを開く
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                await UIApplication.shared.open(url)
+                            }
+                        }
+                     }
+                } label: {
+                    if vm.isRequestingCalendarAccess {
+                        HStack {
+                            ProgressView()
+                            Text("許可をリクエスト中...")
+                        }
+                    } else if vm.isCalendarAccessDenied {
+                        Label("設定アプリでアクセスを許可", systemImage: "gear")
+                    } else {
+                        Label("カレンダーへのアクセスを許可", systemImage: "calendar.badge.plus")
+                    }
+                }
+                .disabled(vm.isRequestingCalendarAccess)
+            }
+        } header: {
+            Text("カレンダー")
+        } footer: {
+            if vm.isCalendarAccessGranted {
+                Text("取得対象のカレンダーにチェックを入れてください（未選択時はカレンダーを利用しません）。")
+                    .font(.caption)
+            } else {
+                Text("""
+                    WondayWall は壁紙生成の文脈作成のために、カレンダーの予定タイトル・日時・場所・メモを読み取ります。\
+                    予定の作成・編集・削除は行いません。
+                    """)
+                .font(.caption)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var rssSection: some View {
+        // RSS ソースセクション
+        Section {
+            ForEach(vm.config.rssSources, id: \.self) { source in
+                HStack(spacing: 8) {
+                    FaviconImage(urlString: source)
+                    Text(source)
+                        .font(.caption)
+                        .lineLimit(1)
+                }
+            }
+            .onDelete { vm.removeRssSource(at: $0) }
+
+            Button {
+                vm.showAddRssSheet = true
+            } label: {
+                Label("RSS ソースを追加", systemImage: "plus.circle")
+            }
+        } header: {
+            Text("RSS ソース")
+        } footer: {
+            Text("ニュースサイト URL を登録します。RSS URL が分かる場合は直接入力もできます。")
+                .font(.caption)
+        }
+    }
+
+    @ViewBuilder
+    private var promptSection: some View {
+        // ユーザープロンプトセクション
+        Section {
+            TextField(
+                "追加の指示を入力（例：写実的なスタイルで生成してください）",
+                text: $vm.config.userPrompt,
+                axis: .vertical
+            )
+            .lineLimit(3...6)
+        } header: {
+            Text("ユーザープロンプト（任意）")
+        }
+    }
+
+    @ViewBuilder
+    private var generationSection: some View {
+        // 自動生成設定セクション
+        Section {
+            Toggle("自動生成を有効にする", isOn: Binding(
+                get: { vm.config.autoGenerationEnabled },
+                set: {
+                    vm.config.autoGenerationEnabled = $0
+                    vm.onAutoGenerationChanged()
+                }
+            ))
+
+            if vm.config.autoGenerationEnabled {
+                Picker("生成頻度", selection: Binding(
+                    get: { vm.config.schedule },
+                    set: {
+                        vm.config.schedule = $0
+                        vm.onAutoGenerationChanged()
+                    }
+                )) {
+                    ForEach(ScheduleHelper.supportedSchedules, id: \.self) { schedule in
+                        Text(ScheduleHelper.displayText(for: schedule)).tag(schedule)
+                    }
+                }
+
+                Toggle("変化がなければスキップ", isOn: $vm.config.skipIfNoChanges)
+                Toggle("Wi-Fi 接続時のみ生成", isOn: $vm.config.wifiOnlyGeneration)
+                Toggle("文章生成で Flex ティアを強制使用", isOn: $vm.config.forceFlexTier)
+            }
+        } header: {
+            Text("自動生成")
+        } footer: {
+            if vm.config.autoGenerationEnabled {
+                Text(
+                    "バックグラウンドでスケジュールに従って壁紙を生成します。"
+                        + "iOS のバックグラウンド実行制限により、指定時刻に実行されないことがあります。"
+                        + "低電力モード中は自動生成をスキップします。"
+                )
+                .font(.caption)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notificationSection: some View {
+        // 保存・通知セクション
+        Section {
+            Toggle("生成完了を通知する", isOn: Binding(
+                get: { vm.config.notificationsEnabled },
+                set: {
+                    vm.config.notificationsEnabled = $0
+                    if $0 {
+                        Task {
+                            await environment.notificationService.requestPermission()
+                        }
+                    }
+                }
+            ))
+            Stepper(
+                "アルバム最大保存枚数: \(vm.config.albumMaxCount)枚",
+                value: Binding(
+                    get: { vm.config.albumMaxCount },
+                    set: { vm.config.albumMaxCount = $0 }
+                ),
+                in: 1...50
+            )
+        } header: {
+            Text("保存・通知")
         }
     }
 
