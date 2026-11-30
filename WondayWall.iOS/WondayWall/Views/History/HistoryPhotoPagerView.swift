@@ -13,14 +13,25 @@ struct HistoryPhotoPagerView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedItemID) {
-            ForEach(items) { item in
-                HistoryPhotoPageView(item: item)
-                    .tag(Optional(item.id))
+        // ページ内部の安全領域ではなく、詳細ペイン全体を表示サイズの基準にする。
+        GeometryReader { geometry in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(items) { item in
+                        HistoryPhotoPageView(item: item, size: geometry.size)
+                            .id(item.id)
+                    }
+                }
+                .scrollTargetLayout()
             }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: scrollSelection, anchor: .center)
+            .contentMargins(.all, 0, for: .scrollContent)
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        .ignoresSafeArea(edges: .top)
+        .clipped()
+        .ignoresSafeArea(.container)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -43,6 +54,14 @@ struct HistoryPhotoPagerView: View {
 
     private var currentItem: HistoryItem? {
         items.first { $0.id == selectedItemID }
+    }
+
+    // リサイズ中にスクロール位置が一時的に未確定でも、履歴の選択は解除しない。
+    private var scrollSelection: Binding<UUID?> {
+        Binding(
+            get: { selectedItemID },
+            set: { if let id = $0 { selectedItemID = id } }
+        )
     }
 
     private func showDetail(_ item: HistoryItem) {
@@ -99,6 +118,7 @@ private struct HistoryPhotoHeaderView: View {
 // 1件分の履歴画像またはプレースホルダーを表示する
 private struct HistoryPhotoPageView: View {
     let item: HistoryItem
+    let size: CGSize
 
     @EnvironmentObject private var environment: AppEnvironment
     @State private var image: UIImage?
@@ -107,19 +127,18 @@ private struct HistoryPhotoPageView: View {
     var body: some View {
         ZStack {
             if let image {
-                GeometryReader { geometry in
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                }
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
             } else if item.isSuccess && !didFinishLoading {
                 ProgressView()
             } else {
                 placeholder
             }
         }
+        .frame(width: size.width, height: size.height)
         .task(id: item.id) {
             await loadImage()
         }

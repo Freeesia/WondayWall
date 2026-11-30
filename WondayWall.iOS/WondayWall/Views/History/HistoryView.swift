@@ -6,9 +6,10 @@ struct HistoryView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var viewModel: HistoryViewModel?
     @State private var selectedItemID: UUID?
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             Group {
                 if let vm = viewModel {
                     HistoryContentView(vm: vm, selectedItemID: $selectedItemID)
@@ -19,16 +20,19 @@ struct HistoryView: View {
             .navigationTitle("履歴")
             .navigationSplitViewColumnWidth(min: 200, ideal: 260, max: 320)
         } detail: {
-            if let vm = viewModel,
-               let selectedID = selectedItemID,
-               vm.items.contains(where: { $0.id == selectedID }) {
-                HistoryPhotoPagerView(items: vm.items, selectedItemID: $selectedItemID)
-            } else {
-                ContentUnavailableView(
-                    "履歴を選択してください",
-                    systemImage: "photo.on.rectangle.angled"
-                )
+            Group {
+                if let vm = viewModel,
+                   let selectedID = selectedItemID,
+                   vm.items.contains(where: { $0.id == selectedID }) {
+                    HistoryPhotoPagerView(items: vm.items, selectedItemID: $selectedItemID)
+                } else {
+                    ContentUnavailableView(
+                        "履歴を選択してください",
+                        systemImage: "photo.on.rectangle.angled"
+                    )
+                }
             }
+            .padding(.leading, horizontalSizeClass == .regular && columnVisibility != .detailOnly ? 16 : 0)
         }
         .navigationSplitViewStyle(.balanced)
         .task {

@@ -1,29 +1,71 @@
 import SwiftUI
 import BackgroundTasks
 
+// カテゴリの選択状態は画面の開閉にかかわらず設定画面が保持する。
+private enum SettingsCategory: String, CaseIterable, Identifiable {
+    case apiKey, calendar, rss, prompt, generation, notifications
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .apiKey: return "Google AI"
+        case .calendar: return "カレンダー"
+        case .rss: return "RSS ソース"
+        case .prompt: return "プロンプト"
+        case .generation: return "自動生成"
+        case .notifications: return "保存・通知"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .apiKey: return "key"
+        case .calendar: return "calendar"
+        case .rss: return "newspaper"
+        case .prompt: return "text.bubble"
+        case .generation: return "clock.arrow.circlepath"
+        case .notifications: return "bell"
+        }
+    }
+}
+
 // 設定画面 — API キー・カレンダー・RSS・生成設定・通知
 struct SettingsView: View {
     @EnvironmentObject private var environment: AppEnvironment
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var viewModel: SettingsViewModel?
     @State private var showAbout = false
+    @State private var selectedCategory: SettingsCategory? = .apiKey
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let vm = viewModel {
-                    SettingsContentView(vm: vm)
-                } else {
-                    ProgressView()
-                }
-            }
-            .navigationTitle("設定")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAbout = true
-                    } label: {
-                        Image(systemName: "info.circle")
+        Group {
+            if horizontalSizeClass == .regular {
+                NavigationSplitView(columnVisibility: $columnVisibility) {
+                    List(selection: $selectedCategory) {
+                        ForEach(SettingsCategory.allCases) { category in
+                            NavigationLink(value: category) {
+                                Label(category.title, systemImage: category.systemImage)
+                            }
+                            .tag(category)
+                        }
                     }
+                    .navigationTitle("設定")
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 260, max: 320)
+                } detail: {
+                    settingsContent(category: selectedCategory ?? .apiKey)
+                        .padding(.leading, columnVisibility != .detailOnly ? 16 : 0)
+                        .navigationTitle((selectedCategory ?? .apiKey).title)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { aboutToolbar }
+                }
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                NavigationStack {
+                    settingsContent(category: nil)
+                        .navigationTitle("設定")
+                        .toolbar { aboutToolbar }
                 }
             }
         }
@@ -39,46 +81,45 @@ struct SettingsView: View {
             }
         }
     }
+
+    @ViewBuilder
+    private func settingsContent(category: SettingsCategory?) -> some View {
+        if let vm = viewModel {
+            SettingsContentView(vm: vm, category: category)
+        } else {
+            ProgressView()
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var aboutToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                showAbout = true
+            } label: {
+                Image(systemName: "info.circle")
+            }
+        }
+    }
 }
 
 // 設定画面のコンテンツ本体
 private struct SettingsContentView: View {
     @EnvironmentObject private var environment: AppEnvironment
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Bindable var vm: SettingsViewModel
-    @State private var selectedCategory: SettingsCategory? = .apiKey
+    let category: SettingsCategory?
 
     var body: some View {
-        HStack(spacing: 0) {
-            if horizontalSizeClass == .regular {
-                List(selection: $selectedCategory) {
-                    ForEach(SettingsCategory.allCases) { category in
-                        Button {
-                            selectedCategory = category
-                        } label: {
-                            Label(category.title, systemImage: category.systemImage)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .tag(category)
-                    }
-                }
-                .listStyle(.sidebar)
-                .frame(minWidth: 180, idealWidth: 220, maxWidth: 260)
-            }
-
-            Form {
-                if horizontalSizeClass == .regular {
-                    selectedCategoryFields
-                } else {
-                    apiKeySection
-                    calendarSection
-                    rssSection
-                    promptSection
-                    generationSection
-                    notificationSection
-                }
+        Form {
+            if category != nil {
+                selectedCategoryFields
+            } else {
+                apiKeySection
+                calendarSection
+                rssSection
+                promptSection
+                generationSection
+                notificationSection
             }
         }
         .sheet(isPresented: $vm.showAddRssSheet) {
@@ -94,38 +135,9 @@ private struct SettingsContentView: View {
         }
     }
 
-    // カテゴリ選択は広い画面だけに表示し、入力値は共通の ViewModel で保持する。
-    private enum SettingsCategory: String, CaseIterable, Identifiable {
-        case apiKey, calendar, rss, prompt, generation, notifications
-
-        var id: Self { self }
-
-        var title: String {
-            switch self {
-            case .apiKey: return "Google AI"
-            case .calendar: return "カレンダー"
-            case .rss: return "RSS ソース"
-            case .prompt: return "プロンプト"
-            case .generation: return "自動生成"
-            case .notifications: return "保存・通知"
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-            case .apiKey: return "key"
-            case .calendar: return "calendar"
-            case .rss: return "newspaper"
-            case .prompt: return "text.bubble"
-            case .generation: return "clock.arrow.circlepath"
-            case .notifications: return "bell"
-            }
-        }
-    }
-
     @ViewBuilder
     private var selectedCategoryFields: some View {
-        switch selectedCategory ?? .apiKey {
+        switch category ?? .apiKey {
         case .apiKey: apiKeySection
         case .calendar: calendarSection
         case .rss: rssSection

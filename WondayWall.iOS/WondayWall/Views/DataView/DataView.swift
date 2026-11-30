@@ -35,7 +35,7 @@ private struct DataContentView: View {
     var body: some View {
         Group {
             if horizontalSizeClass == .regular {
-                HStack(spacing: 0) {
+                HStack(spacing: 16) {
                     List {
                         calendarSections
                     }
