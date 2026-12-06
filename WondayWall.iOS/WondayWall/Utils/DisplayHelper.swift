@@ -1,4 +1,6 @@
 import CoreGraphics
+import Darwin
+import Foundation
 
 // デバイス画面情報から Gemini API パラメータを決定するヘルパー
 enum DisplayHelper {
@@ -12,11 +14,18 @@ enum DisplayHelper {
         ("4:5",  4.0 / 5.0),    // 1856×2304
     ]
 
-    // 保存済みの画面サイズから Gemini 対応比率文字列を返す
-    static func closestGeminiAspectRatio(
+    // Duo は開閉状態によらず正方形、それ以外は保存済みの画面サイズに近い縦長比率を返す。
+    // 保存済み寸法を使い、画面を持たないバックグラウンド生成でも同じ比率を選ぶ。
+    static func preferredGeminiAspectRatio(
         screenPixelWidth: Double?,
-        screenPixelHeight: Double?
+        screenPixelHeight: Double?,
+        deviceModelIdentifier: String = currentDeviceModelIdentifier
     ) -> String {
+        // iPhone Duo のモデル識別子。アプリの表示領域や画面の向きからは判定しない。
+        if deviceModelIdentifier == "iPhone19,4" {
+            return "1:1"
+        }
+
         guard let width = screenPixelWidth,
               let height = screenPixelHeight,
               width > 0,
@@ -28,6 +37,18 @@ enum DisplayHelper {
         let size = CGSize(width: min(width, height), height: max(width, height))
         return closestGeminiAspectRatio(for: size)
     }
+
+    private static let currentDeviceModelIdentifier: String = {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
+        #else
+        var systemInfo = utsname()
+        guard uname(&systemInfo) == 0 else { return "" }
+        return withUnsafeBytes(of: systemInfo.machine) { bytes in
+            String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
+        }
+        #endif
+    }()
 
     // ネイティブ画面サイズから最も近い Gemini 対応比率文字列を返す
     private static func closestGeminiAspectRatio(for size: CGSize) -> String {
