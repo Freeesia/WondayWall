@@ -240,7 +240,7 @@ final class ContextService {
         let config = configService.config
         let cal = Calendar.current
 
-        let aspectRatio = DisplayHelper.closestGeminiAspectRatio(
+        let aspectRatio = DisplayHelper.preferredGeminiAspectRatio(
             screenPixelWidth: config.screenNativePixelWidth,
             screenPixelHeight: config.screenNativePixelHeight
         )

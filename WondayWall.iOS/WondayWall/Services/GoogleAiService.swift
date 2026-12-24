@@ -408,9 +408,20 @@ final class GoogleAiService: AiService {
         )
     }
 
+    // 縦横どちらに切り出しても主役が欠けにくい、Duo 向けの共通構図指定
+    private static let squareWallpaperCompositionInstructions = """
+        Use a square 1:1 composition for a foldable iPhone wallpaper that will be cropped for both a portrait outer display and a landscape inner display.
+        Keep the complete primary subject and all essential visual elements within the central two-thirds of both the image width and height.
+        Leave generous, visually coherent background space along all four edges so portrait and landscape crops remain balanced.
+        Recompose any portrait reference image onto the square canvas while preserving its subject, color palette, and artistic style. Extend the background rather than stretching or rotating the image.
+        """
+
     // テキストモデルに送るプロンプトを構築する
     private func buildTextModelPrompt(context: PromptContext) -> String {
         var parts: [String] = []
+        let compositionInstructions = context.aspectRatio == "1:1"
+            ? Self.squareWallpaperCompositionInstructions
+            : "Portrait orientation."
 
         parts.append(
             """
@@ -428,7 +439,7 @@ final class GoogleAiService: AiService {
             The wallpaper should visually reflect the themes, mood, and atmosphere of the selected events and news.
             If reference images are supplied later, they will correspond only to selected news topics.
             Describe visual elements, style, mood, color palette, lighting, and composition in detail.
-            No text, logos, or UI overlays. Portrait orientation.
+            No text, logos, or UI overlays. \(compositionInstructions)
 
             For calendar events:
             - Only include POSITIVE events (celebrations, trips, parties, hobbies, achievements, social gatherings, etc.)

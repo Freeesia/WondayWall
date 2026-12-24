@@ -3,33 +3,68 @@ import SwiftUI
 // 履歴一覧画面
 struct HistoryView: View {
     @EnvironmentObject private var environment: AppEnvironment
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var viewModel: HistoryViewModel?
+    @State private var selectedItemID: UUID?
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        NavigationStack {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             Group {
                 if let vm = viewModel {
-                    HistoryContentView(vm: vm)
+                    HistoryContentView(vm: vm, selectedItemID: $selectedItemID)
                 } else {
                     ProgressView()
                 }
             }
             .navigationTitle("履歴")
+            .navigationSplitViewColumnWidth(min: 200, ideal: 260, max: 320)
+        } detail: {
+            Group {
+                if let vm = viewModel,
+                   let selectedID = selectedItemID,
+                   vm.items.contains(where: { $0.id == selectedID }) {
+                    HistoryPhotoPagerView(items: vm.items, selectedItemID: $selectedItemID)
+                } else {
+                    ContentUnavailableView(
+                        "履歴を選択してください",
+                        systemImage: "photo.on.rectangle.angled"
+                    )
+                }
+            }
+            .padding(.leading, horizontalSizeClass == .regular && columnVisibility != .detailOnly ? 16 : 0)
         }
+        .navigationSplitViewStyle(.balanced)
         .task {
             if viewModel == nil {
                 viewModel = HistoryViewModel(environment: environment)
             } else {
                 viewModel?.loadHistory()
             }
+            updateSelection()
         }
+        .onChange(of: horizontalSizeClass) { _, _ in
+            updateSelection()
+        }
+        .onChange(of: viewModel?.items.map(\.id)) { _, _ in
+            updateSelection()
+        }
+    }
+
+    // 選択中の画像を開閉後も維持し、削除時は広い画面だけ次の履歴を選ぶ。
+    private func updateSelection() {
+        guard let vm = viewModel else { return }
+        if let selectedItemID, vm.items.contains(where: { $0.id == selectedItemID }) {
+            return
+        }
+        selectedItemID = horizontalSizeClass == .regular ? vm.items.first?.id : nil
     }
 }
 
 // 履歴一覧のコンテンツ本体
 private struct HistoryContentView: View {
-    @EnvironmentObject private var environment: AppEnvironment
     @Bindable var vm: HistoryViewModel
+    @Binding var selectedItemID: UUID?
 
     var body: some View {
         Group {
@@ -40,14 +75,12 @@ private struct HistoryContentView: View {
                     description: Text("壁紙を生成すると履歴が表示されます")
                 )
             } else {
-                List {
+                List(selection: $selectedItemID) {
                     ForEach(vm.items) { item in
-                        NavigationLink {
-                            HistoryPhotoPagerView(items: vm.items, initialItemID: item.id)
-                                .environmentObject(environment)
-                        } label: {
+                        NavigationLink(value: item.id) {
                             historyRow(item)
                         }
+                        .tag(item.id)
                     }
                     .onDelete { indexSet in
                         indexSet.forEach { vm.delete(vm.items[$0]) }

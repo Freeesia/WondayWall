@@ -74,6 +74,7 @@ struct HomeView: View {
 private struct HomeContentView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Binding var selectedCalendarEvent: CalendarEventItem?
     var vm: HomeViewModel
 
@@ -87,26 +88,15 @@ private struct HomeContentView: View {
                             .frame(height: geo.size.height * 2.0 / 3.0)
                     }
 
-                    // コンテンツカード
-                    // 最新生成で使用した予定一覧
-                    if let events = vm.latestHistory?.usedCalendarEvents, !events.isEmpty {
-                        LinearGradient(colors: [.clear, Color(.systemGray5).opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 24)
-                            .frame(maxWidth: .infinity)
-                            .allowsHitTesting(false)
-                        usedEventsSection(events)
-                            .padding(.horizontal)
-                            .background(LinearGradient(colors: [Color(.systemGray5).opacity(0.8), .clear], startPoint: .top, endPoint: .bottom))
-                    }
-                    // 最新生成で使用したニュース一覧
-                    if let news = vm.latestHistory?.usedNewsTopics, !news.isEmpty {
-                        LinearGradient(colors: [.clear, Color(.systemGray5).opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 24)
-                            .frame(maxWidth: .infinity)
-                            .allowsHitTesting(false)
-                        usedNewsSection(news)
-                            .padding(.horizontal)
-                            .background(LinearGradient(colors: [Color(.systemGray5).opacity(0.8), .clear], startPoint: .top, endPoint: .bottom))
+                    // 広い画面だけ予定とニュースを横に並べる。壁紙は共通の全画面背景とする。
+                    if horizontalSizeClass == .regular {
+                        HStack(alignment: .top, spacing: 0) {
+                            usedEventsContent
+                            usedNewsContent
+                        }
+                    } else {
+                        usedEventsContent
+                        usedNewsContent
                     }
                 }
             }
@@ -155,6 +145,39 @@ private struct HomeContentView: View {
                     .padding(.bottom, 12)
             }
         }
+    }
+
+    @ViewBuilder
+    private var usedEventsContent: some View {
+        if let events = vm.latestHistory?.usedCalendarEvents, !events.isEmpty {
+            VStack(spacing: 0) {
+                contextGradient
+                usedEventsSection(events)
+                    .padding(.horizontal)
+                    .background(LinearGradient(colors: [Color(.systemGray5).opacity(0.8), .clear], startPoint: .top, endPoint: .bottom))
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private var usedNewsContent: some View {
+        if let news = vm.latestHistory?.usedNewsTopics, !news.isEmpty {
+            VStack(spacing: 0) {
+                contextGradient
+                usedNewsSection(news)
+                    .padding(.horizontal)
+                    .background(LinearGradient(colors: [Color(.systemGray5).opacity(0.8), .clear], startPoint: .top, endPoint: .bottom))
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var contextGradient: some View {
+        LinearGradient(colors: [.clear, Color(.systemGray5).opacity(0.8)], startPoint: .top, endPoint: .bottom)
+            .frame(height: 24)
+            .frame(maxWidth: .infinity)
+            .allowsHitTesting(false)
     }
 
     // 使用した予定セクション
